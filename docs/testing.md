@@ -85,3 +85,26 @@ requests, and verifies measured query counts:
 | `/books/peers/` | 2 |
 | `/books/strict/` | 1 |
 | `/books/strict-broken/` | blocked |
+
+## PostgreSQL integration
+
+The CI matrix defaults to SQLite. The separate PostgreSQL job runs the same
+suite, including strict mode, peer batching and Django REST Framework, against
+a disposable PostgreSQL 16 database with Django 5.2.
+
+To reproduce it locally with Docker:
+
+```console
+docker run --rm --detach --name fetch-guard-postgres -p 127.0.0.1:5432:5432 -e POSTGRES_DB=fetch_guard -e POSTGRES_USER=fetch_guard -e POSTGRES_PASSWORD=fetch_guard postgres:16
+docker exec fetch-guard-postgres pg_isready -U fetch_guard -d fetch_guard
+python -m pip install -e ".[test]" "Django>=5.2,<5.3" "psycopg[binary]>=3.1.12,<4"
+python -m pytest --ds=tests.settings_postgresql
+docker stop fetch-guard-postgres
+```
+
+Wait for `pg_isready` to report that the server accepts connections before
+running the suite. Use a disposable database; Django creates and drops a
+test database, so the test role needs `CREATEDB`. For an existing disposable
+test server or a different port, override the `FETCH_GUARD_TEST_PG_DATABASE`,
+`FETCH_GUARD_TEST_PG_USER`, `FETCH_GUARD_TEST_PG_PASSWORD`,
+`FETCH_GUARD_TEST_PG_HOST`, and `FETCH_GUARD_TEST_PG_PORT` environment variables.
