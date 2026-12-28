@@ -67,7 +67,10 @@ def benchmark_fetch_peers():
     with CaptureQueriesContext(connection) as queries:
         start = perf_counter()
 
-        books = list(Book.objects.fetch_peers("author"))
+        # Django 5.2 can compile SQLite's related-key predicate into an
+        # OR expression which exceeds the engine's depth limit on 1,000
+        # distinct keys. Django prefetch supports explicit iterator chunks.
+        books = list(Book.objects.fetch_peers("author").iterator(chunk_size=500))
 
         for book in books:
             _ = book.author.name
@@ -108,7 +111,7 @@ def main():
             f"{normal_queries} queries, {normal_time:.6f}s"
         )
         print(
-            f"fetch_peers('author'):    "
+            f"fetch_peers (chunk=500):  "
             f"{fetch_queries} queries, {fetch_time:.6f}s"
         )
         print(
