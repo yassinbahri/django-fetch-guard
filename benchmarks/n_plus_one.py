@@ -11,13 +11,15 @@ from django.test.utils import CaptureQueriesContext
 ROOT_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT_DIR))
 
-os.environ.setdefault("DJANGO_SETTINGS_MODULE", "tests.settings")
+os.environ["DJANGO_SETTINGS_MODULE"] = "tests.settings"
 django.setup()
 
 from tests.models import Author, Book, StrictBook
 
 
 def setup_database():
+    if connection.vendor != "sqlite" or connection.settings_dict["NAME"] != ":memory:":
+        raise RuntimeError("The benchmark requires an isolated in-memory SQLite database.")
     with connection.schema_editor() as schema_editor:
         schema_editor.create_model(Author)
         schema_editor.create_model(Book)
@@ -65,7 +67,10 @@ def benchmark_fetch_peers():
     with CaptureQueriesContext(connection) as queries:
         start = perf_counter()
 
-        books = list(Book.objects.fetch_peers("author"))
+        # Django 5.2 can compile SQLite's related-key predicate into an
+        # OR expression which exceeds the engine's depth limit on 1,000
+        # distinct keys. Django prefetch supports explicit iterator chunks.
+        books = list(Book.objects.fetch_peers("author").iterator(chunk_size=500))
 
         for book in books:
             _ = book.author.name
@@ -106,7 +111,7 @@ def main():
             f"{normal_queries} queries, {normal_time:.6f}s"
         )
         print(
-            f"fetch_peers('author'):    "
+            f"fetch_peers (chunk=500):  "
             f"{fetch_queries} queries, {fetch_time:.6f}s"
         )
         print(

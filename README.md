@@ -275,6 +275,12 @@ Run the reproducible N+1 benchmark locally with:
 python benchmarks/n_plus_one.py
 ```
 
+The benchmark uses isolated in-memory SQLite and reports peer-prefetch
+queries with `iterator(chunk_size=500)`. Large SQLite batches can exceed
+expression-depth limits on some Django/backend versions, so the peer
+query count grows by chunk instead of promising a single prefetch for
+arbitrarily many distinct related keys.
+
 ## Documentation
 
 - [Getting started and core API](docs/getting-started.md)
