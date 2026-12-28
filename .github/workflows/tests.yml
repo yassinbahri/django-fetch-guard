@@ -28,6 +28,10 @@ jobs:
       - run: python -m pip install -U pip
       - run: python -m pip install -e ".[test]" "${{ matrix.django }}"
       - run: python -m pytest
+      - name: Run the documented benchmark in isolated SQLite
+        env:
+          DJANGO_SETTINGS_MODULE: invalid.external.settings
+        run: python benchmarks/n_plus_one.py
 
   postgres:
     runs-on: ubuntu-latest
